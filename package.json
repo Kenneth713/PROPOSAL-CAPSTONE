@@ -1,0 +1,273 @@
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate, Link } from 'react-router';
+import { Navigation } from '../components/Navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { useAuth } from '../context/AuthContext';
+import { mockJobs, mockApplications, mockJobSeekers } from '../data/mockData';
+import { ArrowLeft, Users, Mail, Phone, MapPin, Target, CheckCircle, X } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { toast } from 'sonner';
+
+export function ViewApplicants() {
+  const { jobId } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [filterStatus, setFilterStatus] = useState<string>('all');
+
+  useEffect(() => {
+    if (!user || user.role !== 'employer') {
+      navigate('/login');
+    }
+  }, [user, navigate]);
+
+  if (!user || user.role !== 'employer') return null;
+
+  const job = mockJobs.find(j => j.id === jobId);
+
+  if (!job || job.postedBy !== user.id) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <Navigation />
+        <div className="container mx-auto px-4 py-8 text-center">
+          <h1 className="text-2xl font-bold mb-4">Job Not Found</h1>
+          <Link to="/employer/dashboard">
+            <Button>Back to Dashboard</Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const applications = mockApplications.filter(app => app.jobId === jobId);
+  
+  const filteredApplications = filterStatus === 'all' 
+    ? applications 
+    : applications.filter(app => app.status === filterStatus);
+
+  const handleStatusChange = (applicationId: string, newStatus: string) => {
+    // In a real app, this would update the status in the backend
+    toast.success(`Application status updated to ${newStatus}`);
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return 'bg-yellow-100 text-yellow-700';
+      case 'reviewed':
+        return 'bg-blue-100 text-blue-700';
+      case 'shortlisted':
+        return 'bg-green-100 text-green-700';
+      case 'rejected':
+        return 'bg-red-100 text-red-700';
+      case 'accepted':
+        return 'bg-purple-100 text-purple-700';
+      default:
+        return 'bg-gray-100 text-gray-700';
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Navigation />
+      
+      <div className="container mx-auto px-4 py-8">
+        <Link to="/employer/dashboard" className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6">
+          <ArrowLeft className="h-4 w-4" />
+          Back to Dashboard
+        </Link>
+
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold mb-2">{job.title}</h1>
+          <p className="text-gray-600">Review and manage applications for this position</p>
+        </div>
+
+        {/* Job Summary Card */}
+        <Card className="mb-6">
+          <CardContent className="p-6">
+            <div className="grid md:grid-cols-4 gap-6">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Total Applicants</p>
+                <p className="text-2xl font-bold">{applications.length}</p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Pending Review</p>
+                <p className="text-2xl font-bold">
+                  {applications.filter(app => app.status === 'pending').length}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Shortlisted</p>
+                <p className="text-2xl font-bold">
+                  {applications.filter(app => app.status === 'shortlisted').length}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Location</p>
+                <p className="text-sm font-semibold flex items-center gap-1">
+                  <MapPin className="h-4 w-4" />
+                  {job.location.city}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Filters */}
+        <div className="mb-6 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Label className="text-sm font-medium">Filter by Status:</Label>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Applicants</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="reviewed">Reviewed</SelectItem>
+                <SelectItem value="shortlisted">Shortlisted</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
+                <SelectItem value="accepted">Accepted</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="text-sm text-gray-600">
+            Showing {filteredApplications.length} of {applications.length} applicants
+          </p>
+        </div>
+
+        {/* Applicants List */}
+        {filteredApplications.length === 0 ? (
+          <Card>
+            <CardContent className="p-12 text-center">
+              <Users className="h-16 w-16 mx-auto mb-4 text-gray-400" />
+              <h3 className="text-xl font-semibold mb-2">No Applicants Found</h3>
+              <p className="text-gray-600">
+                {filterStatus === 'all' 
+                  ? 'No one has applied to this job yet.' 
+                  : `No applicants with status "${filterStatus}".`}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {filteredApplications.map((application) => {
+              const applicant = mockJobSeekers.find(js => js.id === application.applicantId);
+              
+              return (
+                <Card key={application.id} className="hover:shadow-md transition-shadow">
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <div className="bg-blue-100 text-blue-600 rounded-full w-12 h-12 flex items-center justify-center font-semibold text-lg">
+                            {application.applicantName.split(' ').map(n => n[0]).join('')}
+                          </div>
+                          <div>
+                            <h3 className="text-xl font-semibold">{application.applicantName}</h3>
+                            <div className="flex items-center gap-4 text-sm text-gray-600">
+                              <span className="flex items-center gap-1">
+                                <Mail className="h-4 w-4" />
+                                {application.applicantEmail}
+                              </span>
+                              {applicant?.phone && (
+                                <span className="flex items-center gap-1">
+                                  <Phone className="h-4 w-4" />
+                                  {applicant.phone}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <Badge className={getStatusColor(application.status)}>
+                        {application.status.charAt(0).toUpperCase() + application.status.slice(1)}
+                      </Badge>
+                    </div>
+
+                    {applicant && (
+                      <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+                        <div className="grid md:grid-cols-2 gap-4 text-sm">
+                          <div>
+                            <p className="text-gray-600">Location</p>
+                            <p className="font-semibold flex items-center gap-1">
+                              <MapPin className="h-4 w-4" />
+                              {applicant.location.city}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-gray-600">Experience</p>
+                            <p className="font-semibold">{applicant.experience}</p>
+                          </div>
+                          <div className="md:col-span-2">
+                            <p className="text-gray-600">Education</p>
+                            <p className="font-semibold">{applicant.education}</p>
+                          </div>
+                        </div>
+                        {applicant.bio && (
+                          <div className="mt-3 pt-3 border-t">
+                            <p className="text-sm text-gray-700">{applicant.bio}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mb-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Target className="h-4 w-4 text-blue-600" />
+                        <p className="font-semibold">Skills Match: {application.matchScore}%</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {application.skills.map((skill) => {
+                          const isRequired = job.skills.includes(skill);
+                          return (
+                            <Badge
+                              key={skill}
+                              variant={isRequired ? "default" : "outline"}
+                              className={isRequired ? "bg-green-600" : ""}
+                            >
+                              {skill}
+                              {isRequired && <CheckCircle className="h-3 w-3 ml-1" />}
+                            </Badge>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-4 border-t">
+                      <p className="text-sm text-gray-600">
+                        Applied on {new Date(application.appliedDate).toLocaleDateString()}
+                      </p>
+                      <div className="flex gap-2">
+                        <Select
+                          defaultValue={application.status}
+                          onValueChange={(value) => handleStatusChange(application.id, value)}
+                        >
+                          <SelectTrigger className="w-[150px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending">Pending</SelectItem>
+                            <SelectItem value="reviewed">Reviewed</SelectItem>
+                            <SelectItem value="shortlisted">Shortlist</SelectItem>
+                            <SelectItem value="accepted">Accept</SelectItem>
+                            <SelectItem value="rejected">Reject</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Label({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <label className={className}>{children}</label>;
+}

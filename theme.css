@@ -1,0 +1,266 @@
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Navigation } from '../components/Navigation';
+import { Card, CardContent } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { Label } from '../components/ui/label';
+import { Slider } from '../components/ui/slider';
+import { useAuth } from '../context/AuthContext';
+import { mockJobs, calculateDistance, calculateSkillMatch, JobSeeker, availableSkills } from '../data/mockData';
+import { Search, MapPin, DollarSign, Clock, SlidersHorizontal, Briefcase } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+
+export function JobSearch() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [radius, setRadius] = useState([30]);
+  const [jobType, setJobType] = useState<string>('all');
+
+  useEffect(() => {
+    if (!user || user.role !== 'jobseeker') {
+      navigate('/login');
+    }
+  }, [user, navigate]);
+
+  if (!user || user.role !== 'jobseeker') return null;
+
+  const jobSeeker = user as JobSeeker;
+
+  // Filter and sort jobs
+  const filteredJobs = mockJobs
+    .filter(job => job.status === 'active')
+    .map(job => ({
+      ...job,
+      distance: calculateDistance(
+        jobSeeker.location.lat,
+        jobSeeker.location.lng,
+        job.location.lat,
+        job.location.lng
+      ),
+      skillMatch: calculateSkillMatch(
+        selectedSkills.length > 0 ? selectedSkills : jobSeeker.skills,
+        job.skills
+      )
+    }))
+    .filter(job => {
+      // Distance filter
+      if (job.distance > radius[0]) return false;
+      
+      // Job type filter
+      if (jobType !== 'all' && job.type !== jobType) return false;
+      
+      // Search term filter
+      if (searchTerm) {
+        const term = searchTerm.toLowerCase();
+        return (
+          job.title.toLowerCase().includes(term) ||
+          job.company.toLowerCase().includes(term) ||
+          job.description.toLowerCase().includes(term) ||
+          job.skills.some(skill => skill.toLowerCase().includes(term))
+        );
+      }
+      
+      return true;
+    })
+    .sort((a, b) => {
+      // Sort by skill match first, then distance
+      if (b.skillMatch !== a.skillMatch) {
+        return b.skillMatch - a.skillMatch;
+      }
+      return a.distance - b.distance;
+    });
+
+  const toggleSkill = (skill: string) => {
+    setSelectedSkills(prev =>
+      prev.includes(skill)
+        ? prev.filter(s => s !== skill)
+        : [...prev, skill]
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Navigation />
+      
+      <div className="container mx-auto px-4 py-8">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold mb-2">Find Jobs</h1>
+          <p className="text-gray-600">Discover opportunities that match your skills and location</p>
+        </div>
+
+        <div className="grid lg:grid-cols-4 gap-6">
+          {/* Filters Sidebar */}
+          <div className="lg:col-span-1">
+            <Card className="sticky top-24">
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <SlidersHorizontal className="h-5 w-5" />
+                  <h2 className="font-semibold">Filters</h2>
+                </div>
+
+                <div className="space-y-6">
+                  {/* Search Radius */}
+                  <div>
+                    <Label className="mb-3 block">
+                      Search Radius: {radius[0]}km
+                    </Label>
+                    <Slider
+                      value={radius}
+                      onValueChange={setRadius}
+                      min={5}
+                      max={50}
+                      step={5}
+                      className="mb-2"
+                    />
+                    <p className="text-xs text-gray-500">
+                      From {jobSeeker.location.city}
+                    </p>
+                  </div>
+
+                  {/* Job Type */}
+                  <div>
+                    <Label className="mb-2 block">Job Type</Label>
+                    <Select value={jobType} onValueChange={setJobType}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Types</SelectItem>
+                        <SelectItem value="Full-time">Full-time</SelectItem>
+                        <SelectItem value="Part-time">Part-time</SelectItem>
+                        <SelectItem value="Contract">Contract</SelectItem>
+                        <SelectItem value="Internship">Internship</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Skills Filter */}
+                  <div>
+                    <Label className="mb-2 block">Filter by Skills</Label>
+                    <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto">
+                      {availableSkills.slice(0, 15).map((skill) => (
+                        <Badge
+                          key={skill}
+                          variant={selectedSkills.includes(skill) ? "default" : "outline"}
+                          className="cursor-pointer hover:bg-blue-100"
+                          onClick={() => toggleSkill(skill)}
+                        >
+                          {skill}
+                        </Badge>
+                      ))}
+                    </div>
+                    {selectedSkills.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="mt-2 w-full"
+                        onClick={() => setSelectedSkills([])}
+                      >
+                        Clear Skills
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Jobs List */}
+          <div className="lg:col-span-3">
+            {/* Search Bar */}
+            <Card className="mb-6">
+              <CardContent className="p-4">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                  <Input
+                    placeholder="Search by job title, company, or skills..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Results Header */}
+            <div className="mb-4">
+              <p className="text-gray-600">
+                Found <span className="font-semibold">{filteredJobs.length}</span> jobs
+              </p>
+            </div>
+
+            {/* Jobs List */}
+            {filteredJobs.length === 0 ? (
+              <Card>
+                <CardContent className="p-12 text-center">
+                  <Briefcase className="h-16 w-16 mx-auto mb-4 text-gray-400" />
+                  <h3 className="text-xl font-semibold mb-2">No jobs found</h3>
+                  <p className="text-gray-600">
+                    Try adjusting your filters or search terms
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {filteredJobs.map((job) => (
+                  <Card key={job.id} className="hover:shadow-md transition-shadow">
+                    <CardContent className="p-6">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex-1">
+                          <h3 className="text-xl font-semibold mb-1">{job.title}</h3>
+                          <p className="text-gray-600">{job.company}</p>
+                        </div>
+                        {job.skillMatch > 0 && (
+                          <Badge className="bg-green-100 text-green-700">
+                            {job.skillMatch}% Match
+                          </Badge>
+                        )}
+                      </div>
+
+                      <p className="text-gray-600 mb-4 line-clamp-2">{job.description}</p>
+
+                      <div className="flex flex-wrap gap-4 text-sm text-gray-600 mb-4">
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-4 w-4" />
+                          {job.location.city} ({job.distance}km away)
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <DollarSign className="h-4 w-4" />
+                          ₱{job.salary.min.toLocaleString()} - ₱{job.salary.max.toLocaleString()}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-4 w-4" />
+                          {job.type}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap gap-2">
+                          {job.skills.slice(0, 4).map((skill) => (
+                            <Badge key={skill} variant="outline" className="text-xs">
+                              {skill}
+                            </Badge>
+                          ))}
+                          {job.skills.length > 4 && (
+                            <span className="text-xs text-gray-500">+{job.skills.length - 4} more</span>
+                          )}
+                        </div>
+                        <Link to={`/jobseeker/jobs/${job.id}`}>
+                          <Button>View Details</Button>
+                        </Link>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

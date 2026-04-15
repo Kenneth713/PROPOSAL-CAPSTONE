@@ -1,0 +1,315 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router';
+import { Navigation } from '../components/Navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { Badge } from '../components/ui/badge';
+import { useAuth } from '../context/AuthContext';
+import { availableSkills } from '../data/mockData';
+import { PlusCircle, X, ArrowLeft } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { toast } from 'sonner';
+import { Link } from 'react-router';
+
+export function PostJob() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [requirements, setRequirements] = useState<string[]>(['']);
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    location: '',
+    address: '',
+    jobType: 'Full-time',
+    salaryMin: '',
+    salaryMax: ''
+  });
+
+  useEffect(() => {
+    if (!user || user.role !== 'employer') {
+      navigate('/login');
+    }
+  }, [user, navigate]);
+
+  if (!user || user.role !== 'employer') return null;
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const toggleSkill = (skill: string) => {
+    setSelectedSkills(prev =>
+      prev.includes(skill)
+        ? prev.filter(s => s !== skill)
+        : [...prev, skill]
+    );
+  };
+
+  const addRequirement = () => {
+    setRequirements([...requirements, '']);
+  };
+
+  const removeRequirement = (index: number) => {
+    setRequirements(requirements.filter((_, i) => i !== index));
+  };
+
+  const updateRequirement = (index: number, value: string) => {
+    const newRequirements = [...requirements];
+    newRequirements[index] = value;
+    setRequirements(newRequirements);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (selectedSkills.length === 0) {
+      toast.error('Please select at least one required skill');
+      return;
+    }
+
+    if (!formData.salaryMin || !formData.salaryMax) {
+      toast.error('Please specify salary range');
+      return;
+    }
+
+    // In a real app, this would send the job to the backend
+    toast.success('Job posted successfully!');
+    navigate('/employer/dashboard');
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Navigation />
+      
+      <div className="container mx-auto px-4 py-8">
+        <Link to="/employer/dashboard" className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6">
+          <ArrowLeft className="h-4 w-4" />
+          Back to Dashboard
+        </Link>
+
+        <div className="max-w-3xl mx-auto">
+          <div className="mb-6">
+            <h1 className="text-3xl font-bold mb-2">Post a New Job</h1>
+            <p className="text-gray-600">Fill in the details to create a job posting</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Basic Information */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Job Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label htmlFor="title">Job Title *</Label>
+                  <Input
+                    id="title"
+                    name="title"
+                    value={formData.title}
+                    onChange={handleChange}
+                    placeholder="e.g. Frontend Developer"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="description">Job Description *</Label>
+                  <Textarea
+                    id="description"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    placeholder="Describe the role, responsibilities, and what you're looking for..."
+                    rows={6}
+                    required
+                  />
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="location">City/Location *</Label>
+                    <Input
+                      id="location"
+                      name="location"
+                      value={formData.location}
+                      onChange={handleChange}
+                      placeholder="Manila"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="jobType">Job Type *</Label>
+                    <Select value={formData.jobType} onValueChange={(value) => setFormData({ ...formData, jobType: value })}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Full-time">Full-time</SelectItem>
+                        <SelectItem value="Part-time">Part-time</SelectItem>
+                        <SelectItem value="Contract">Contract</SelectItem>
+                        <SelectItem value="Internship">Internship</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="address">Full Address *</Label>
+                  <Input
+                    id="address"
+                    name="address"
+                    value={formData.address}
+                    onChange={handleChange}
+                    placeholder="e.g. Ayala Avenue, Makati City"
+                    required
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Salary Range */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Salary Range (PHP)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="salaryMin">Minimum *</Label>
+                    <Input
+                      id="salaryMin"
+                      name="salaryMin"
+                      type="number"
+                      value={formData.salaryMin}
+                      onChange={handleChange}
+                      placeholder="20000"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="salaryMax">Maximum *</Label>
+                    <Input
+                      id="salaryMax"
+                      name="salaryMax"
+                      type="number"
+                      value={formData.salaryMax}
+                      onChange={handleChange}
+                      placeholder="30000"
+                      required
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Required Skills */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Required Skills *</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="mb-4">
+                  <Label>Selected Skills ({selectedSkills.length})</Label>
+                  {selectedSkills.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {selectedSkills.map((skill) => (
+                        <Badge key={skill} className="gap-1">
+                          {skill}
+                          <X
+                            className="h-3 w-3 cursor-pointer"
+                            onClick={() => toggleSkill(skill)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-500 mt-2">No skills selected yet</p>
+                  )}
+                </div>
+
+                <div>
+                  <Label>Available Skills</Label>
+                  <div className="flex flex-wrap gap-2 mt-2 max-h-64 overflow-y-auto p-2 border rounded-lg">
+                    {availableSkills
+                      .filter(skill => !selectedSkills.includes(skill))
+                      .map((skill) => (
+                        <Badge
+                          key={skill}
+                          variant="outline"
+                          className="cursor-pointer hover:bg-blue-100"
+                          onClick={() => toggleSkill(skill)}
+                        >
+                          <PlusCircle className="h-3 w-3 mr-1" />
+                          {skill}
+                        </Badge>
+                      ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Requirements */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Requirements</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {requirements.map((req, index) => (
+                    <div key={index} className="flex gap-2">
+                      <Input
+                        value={req}
+                        onChange={(e) => updateRequirement(index, e.target.value)}
+                        placeholder={`Requirement ${index + 1}`}
+                      />
+                      {requirements.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeRequirement(index)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addRequirement}
+                    className="gap-2"
+                  >
+                    <PlusCircle className="h-4 w-4" />
+                    Add Requirement
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Submit Button */}
+            <div className="flex justify-end gap-4">
+              <Link to="/employer/dashboard">
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </Link>
+              <Button type="submit" className="gap-2">
+                <PlusCircle className="h-4 w-4" />
+                Post Job
+              </Button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
